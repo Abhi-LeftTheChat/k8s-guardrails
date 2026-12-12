@@ -1,0 +1,97 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-guardrails
+spec:
+  validationActions: [Audit]
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 10
+  autogen:
+    validatingAdmissionPolicy:
+      enabled: false
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kube-public, kube-node-lease, kyverno, local-path-storage]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        resources: [pods]
+        operations: [CREATE, UPDATE]
+        scope: Namespaced
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        resources: [deployments, statefulsets, daemonsets, replicasets]
+        operations: [CREATE, UPDATE]
+        scope: Namespaced
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        resources: [jobs, cronjobs]
+        operations: [CREATE, UPDATE]
+        scope: Namespaced
+  variables:
+    - name: template
+      expression: >-
+        request.kind.kind == 'Pod' ? object :
+        request.kind.kind == 'CronJob' ? object.spec.jobTemplate.spec.template : object.spec.template
+    - name: podSpec
+      expression: variables.template.spec
+    - name: labels
+      expression: >-
+        has(variables.template.metadata) && has(variables.template.metadata.labels) ?
+        variables.template.metadata.labels : {}
+    - name: containers
+      expression: >-
+        variables.podSpec.containers + (has(variables.podSpec.initContainers) ?
+        variables.podSpec.initContainers : [])
+    - name: missingLimits
+      expression: >-
+        variables.containers.filter(c, !has(c.resources) || !has(c.resources.limits) ||
+        !('cpu' in c.resources.limits) || !('memory' in c.resources.limits)).map(c, c.name)
+    - name: isBatch
+      expression: >-
+        request.kind.kind in ['Job', 'CronJob'] ||
+        ('tier' in variables.labels && variables.labels['tier'] == 'batch') ||
+        (request.kind.kind == 'Pod' && 'batch.kubernetes.io/job-name' in variables.labels)
+    - name: hasBatchSelector
+      expression: >-
+        has(variables.podSpec.nodeSelector) && 'pool' in variables.podSpec.nodeSelector &&
+        variables.podSpec.nodeSelector['pool'] == 'batch'
+    - name: hasBatchToleration
+      expression: >-
+        has(variables.podSpec.tolerations) && variables.podSpec.tolerations.exists(t,
+        has(t.key) && t.key == 'pool' && has(t.effect) && t.effect == 'NoSchedule' &&
+        ((!has(t.operator) || t.operator in ['', 'Equal']) && has(t.value) && t.value == 'batch' ||
+         has(t.operator) && t.operator == 'Exists' && (!has(t.value) || t.value == '')))
+    - name: hasPriority
+      expression: >-
+        has(variables.podSpec.priorityClassName) &&
+        variables.podSpec.priorityClassName in ['critical-web', 'batch-low']
+    - name: hasBatchPlacement
+      expression: "!variables.isBatch || (variables.hasBatchSelector && variables.hasBatchToleration)"
+    - name: workload
+      expression: request.kind.kind + '/' + object.metadata.name
+    - name: priorityMessage
+      expression: >-
+        'R2: ' + variables.workload + ' requires priorityClassName critical-web or batch-low'
+    - name: placementMessage
+      expression: >-
+        'R3: ' + variables.workload +
+        ' is batch and requires nodeSelector pool=batch and a pool=batch:NoSchedule toleration'
+  # Evaluation stops at the first failing validation. Include any later violations in its message.
+  validations:
+    - expression: size(variables.missingLimits) == 0
+      messageExpression: >-
+        'R1: ' + variables.workload +
+        ' requires CPU and memory limits on: ' + variables.missingLimits.join(', ') +
+        (variables.hasPriority ? '' : ' | ' + variables.priorityMessage) +
+        (variables.hasBatchPlacement ? '' : ' | ' + variables.placementMessage)
+    - expression: variables.hasPriority
+      messageExpression: >-
+        variables.priorityMessage +
+        (variables.hasBatchPlacement ? '' : ' | ' + variables.placementMessage)
+    - expression: variables.hasBatchPlacement
+      messageExpression: variables.placementMessage

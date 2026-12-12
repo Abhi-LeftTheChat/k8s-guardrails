@@ -1,0 +1,31 @@
+name: policy-check
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  conftest:
+    runs-on: ubuntu-24.04
+    env:
+      CONFTEST_VERSION: "0.65.0"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install verified Conftest release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          archive="conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          base="https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}"
+          curl --fail --silent --show-error --location --remote-name "$base/$archive"
+          curl --fail --silent --show-error --location --remote-name "$base/checksums.txt"
+          awk -v archive="$archive" '$2 == archive' checksums.txt | sha256sum --strict --check
+          tar -xzf "$archive" conftest
+          sudo install -m 0755 conftest /usr/local/bin/conftest
+      - run: conftest verify --policy policy
+      - run: conftest test k8s/ --policy policy --output github
+      - run: bash tests/ci-tests.sh

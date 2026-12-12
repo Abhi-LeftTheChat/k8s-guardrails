@@ -1,0 +1,19 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: greedy-job
+  namespace: analytics
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: stress
+          image: local/stress-ng:1.0
+          imagePullPolicy: IfNotPresent
+          args: ["--cpu", "4", "--timeout", "600s"]
+          resources:
+            requests:
+              cpu: "1"
+              memory: 128Mi

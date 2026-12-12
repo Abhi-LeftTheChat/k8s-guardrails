@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+  labels:
+    team: web
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: analytics
+  labels:
+    team: data
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform
+  labels:
+    team: platform

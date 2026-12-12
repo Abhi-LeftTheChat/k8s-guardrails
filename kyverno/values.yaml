@@ -1,0 +1,4 @@
+# Keep the lab's policies on Kyverno's webhooks so admission emits policy Events.
+# The policies also disable native admission policy generation explicitly.
+config:
+  excludeKyvernoNamespace: true

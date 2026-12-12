@@ -1,0 +1,55 @@
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: default-batch
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: Never
+  autogen:
+    mutatingAdmissionPolicy:
+      enabled: false
+  webhookConfiguration:
+    timeoutSeconds: 10
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kube-public, kube-node-lease, kyverno, local-path-storage]
+    resourceRules:
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        resources: [jobs, cronjobs]
+        operations: [CREATE]
+        scope: Namespaced
+  variables:
+    - name: path
+      expression: "request.kind.kind == 'CronJob' ? '/spec/jobTemplate/spec/template/spec' : '/spec/template/spec'"
+    - name: podSpec
+      expression: >-
+        request.kind.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.spec :
+        object.spec.template.spec
+    - name: hasBatchToleration
+      expression: >-
+        has(variables.podSpec.tolerations) && variables.podSpec.tolerations.exists(t,
+        has(t.key) && t.key == 'pool' && has(t.effect) && t.effect == 'NoSchedule' &&
+        ((!has(t.operator) || t.operator in ['', 'Equal']) && has(t.value) && t.value == 'batch' ||
+         has(t.operator) && t.operator == 'Exists' && (!has(t.value) || t.value == '')))
+    - name: toleration
+      expression: '{"key": "pool", "operator": "Equal", "value": "batch", "effect": "NoSchedule"}'
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          ((!has(variables.podSpec.priorityClassName) || variables.podSpec.priorityClassName == '') ?
+          [JSONPatch{op: 'add', path: variables.path + '/priorityClassName', value: 'batch-low'}] : [])
+          +
+          (!has(variables.podSpec.nodeSelector) ?
+          [JSONPatch{op: 'add', path: variables.path + '/nodeSelector', value: {'pool': 'batch'}}] :
+          !('pool' in variables.podSpec.nodeSelector) ?
+          [JSONPatch{op: 'add', path: variables.path + '/nodeSelector/pool', value: 'batch'}] : [])
+          +
+          (variables.hasBatchToleration ? [] :
+          has(variables.podSpec.tolerations) ?
+          [JSONPatch{op: 'add', path: variables.path + '/tolerations/-', value: variables.toleration}] :
+          [JSONPatch{op: 'add', path: variables.path + '/tolerations', value: [variables.toleration]}])

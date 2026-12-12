@@ -1,0 +1,70 @@
+{
+  "counts_by_team": {},
+  "denied": [
+    {
+      "count": 1,
+      "message": "Deployment shop/r1-no-cpu-limit: [validation] fail (blocked); R1: Deployment/r1-no-cpu-limit requires CPU and memory limits on: nginx",
+      "namespace": "shop",
+      "policy": "require-guardrails",
+      "resource_kind": "Deployment",
+      "resource_name": "r1-no-cpu-limit",
+      "team": "web",
+      "time": "2026-12-12T13:53:01.660883+00:00"
+    },
+    {
+      "count": 1,
+      "message": "Deployment shop/r1-no-cpu-limit: [validation] fail (blocked); R1: Deployment/r1-no-cpu-limit requires CPU and memory limits on: nginx",
+      "namespace": "shop",
+      "policy": "require-guardrails",
+      "resource_kind": "Deployment",
+      "resource_name": "r1-no-cpu-limit",
+      "team": "web",
+      "time": "2026-12-12T13:53:56.481238+00:00"
+    },
+    {
+      "count": 1,
+      "message": "Deployment shop/t3-1797083637-2326: [validation] fail (blocked); R1: Deployment/t3-1797083637-2326 requires CPU and memory limits on: nginx",
+      "namespace": "shop",
+      "policy": "require-guardrails",
+      "resource_kind": "Deployment",
+      "resource_name": "t3-1797083637-2326",
+      "team": "web",
+      "time": "2026-12-12T13:53:57.675465+00:00"
+    },
+    {
+      "count": 1,
+      "message": "Deployment shop/t3-1797083686-28560: [validation] fail (blocked); R1: Deployment/t3-1797083686-28560 requires CPU and memory limits on: nginx",
+      "namespace": "shop",
+      "policy": "require-guardrails",
+      "resource_kind": "Deployment",
+      "resource_name": "t3-1797083686-28560",
+      "team": "web",
+      "time": "2026-12-12T13:54:46.944630+00:00"
+    },
+    {
+      "count": 1,
+      "message": "Deployment shop/t3-1797083698-20750: [validation] fail (blocked); R1: Deployment/t3-1797083698-20750 requires CPU and memory limits on: nginx",
+      "namespace": "shop",
+      "policy": "require-guardrails",
+      "resource_kind": "Deployment",
+      "resource_name": "t3-1797083698-20750",
+      "team": "web",
+      "time": "2026-12-12T13:54:58.968638+00:00"
+    },
+    {
+      "count": 1,
+      "message": "Job analytics/run-c-1797083709-3854: [validation] fail (blocked); R1: Job/run-c-1797083709-3854 requires CPU and memory limits on: stress",
+      "namespace": "analytics",
+      "policy": "require-guardrails",
+      "resource_kind": "Job",
+      "resource_name": "run-c-1797083709-3854",
+      "team": "data",
+      "time": "2026-12-12T13:55:09.809079+00:00"
+    }
+  ],
+  "denied_counts_by_team": {
+    "data": 1,
+    "web": 5
+  },
+  "violations": []
+}

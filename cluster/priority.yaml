@@ -1,0 +1,16 @@
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: critical-web
+value: 100000
+globalDefault: false
+description: latency-sensitive web services
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: batch-low
+value: 1000
+globalDefault: false
+preemptionPolicy: Never
+description: batch jobs; never preempt others
