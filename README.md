@@ -366,22 +366,9 @@ hey sends 50 concurrent requests to the web service for 60 seconds, three times 
 | Greedy job | 26.9 | 46.8 | 4,282 | +66.0% |
 | Compliant job | 12.7 | 23.1 | 11,896 | -21.6% |
 
-```mermaid
-xychart-beta
-    title "Latency in ms (lower is better) — p95 (first bar) vs p99 (second bar)"
-    x-axis ["Baseline", "Greedy job", "Compliant job"]
-    y-axis "Latency (ms)" 0 --> 50
-    bar [16.2, 26.9, 12.7]
-    bar [25.4, 46.8, 23.1]
-```
+![Latency in ms (lower is better)](results/latency.png)
 
-```mermaid
-xychart-beta
-    title "Requests per second (higher is better)"
-    x-axis ["Baseline", "Greedy job", "Compliant job"]
-    y-axis "Requests / sec" 0 --> 14000
-    bar [8607, 4282, 11896]
-```
+![Requests per second (higher is better)](results/throughput.png)
 
 **What this shows:** compared with the greedy job, the compliant job lowered p95 latency by 52.8% (26.9 ms → 12.7 ms), lowered p99 latency by 50.6% (46.8 ms → 23.1 ms), and increased throughput by 2.78x (4,282 → 11,896 req/s).
 
