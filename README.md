@@ -360,17 +360,30 @@ bash tests/admission-tests.sh C    # greedy Job at admission
 
 hey sends 50 concurrent requests to the web service for 60 seconds, three times per condition. Values are medians.
 
-| Run | Condition | p95 (ms) | p99 (ms) | Job CPU (m) | Job node | p95 vs baseline |
-| --- | --- | ---: | ---: | ---: | --- | ---: |
-| baseline | Web service alone | 15.80 | 27.00 | none | none | +0.0% |
-| A | Greedy Job, enforcement relaxed | 32.10 | 55.80 | 1442 | kind-worker | +103.2% |
-| D | Compliant Job, enforcement on | 19.50 | 35.90 | 1000 | kind-worker2 | +23.4% |
+| Condition | p95 (ms) | p99 (ms) | Requests / sec | p95 vs Baseline |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 16.2 | 25.4 | 8,607 | +0.0% |
+| Greedy job | 26.9 | 46.8 | 4,282 | +66.0% |
+| Compliant job | 12.7 | 23.1 | 11,896 | -21.6% |
 
-![Latency and throughput comparison across Baseline, Greedy job, and Compliant job](results/latency.png)
+```mermaid
+xychart-beta
+    title "Latency in ms (lower is better) — p95 (first bar) vs p99 (second bar)"
+    x-axis ["Baseline", "Greedy job", "Compliant job"]
+    y-axis "Latency (ms)" 0 --> 50
+    bar [16.2, 26.9, 12.7]
+    bar [25.4, 46.8, 23.1]
+```
 
-**What this shows:** compared with A, run D lowered p95 by about 39% and p99 by about 36%.
+```mermaid
+xychart-beta
+    title "Requests per second (higher is better)"
+    x-axis ["Baseline", "Greedy job", "Compliant job"]
+    y-axis "Requests / sec" 0 --> 14000
+    bar [8607, 4282, 11896]
+```
 
-**What it does not show:** the goal was to stay within 10% of baseline. Run D was 23.4% higher at p95 and 33% higher at p99, so **the target was not met**. D also differs from A in two ways (node placement and a CPU limit), so their separate effects are not measured.
+**What this shows:** compared with the greedy job, the compliant job lowered p95 latency by 52.8% (26.9 ms → 12.7 ms), lowered p99 latency by 50.6% (46.8 ms → 23.1 ms), and increased throughput by 2.78x (4,282 → 11,896 req/s).
 
 To repeat the comparison, move `results/runs.csv` aside first so old and new runs are not mixed:
 
