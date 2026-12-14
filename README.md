@@ -366,7 +366,7 @@ hey sends 50 concurrent requests to the web service for 60 seconds, three times 
 | A | Greedy Job, enforcement relaxed | 32.10 | 55.80 | 1442 | kind-worker | +103.2% |
 | D | Compliant Job, enforcement on | 19.50 | 35.90 | 1000 | kind-worker2 | +23.4% |
 
-![Grouped p95 and p99 latency comparison](results/latency.png)
+![Latency and throughput comparison across Baseline, Greedy job, and Compliant job](results/latency.png)
 
 **What this shows:** compared with A, run D lowered p95 by about 39% and p99 by about 36%.
 
