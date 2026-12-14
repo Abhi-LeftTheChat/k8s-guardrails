@@ -37,6 +37,10 @@
         <div class="timestamp" id="updated" aria-live="polite"></div>
       </div>
       <div id="notice" class="notice" role="status" hidden></div>
+      <section id="demo-progress" class="demo-progress" aria-live="polite" hidden>
+        <span id="demo-step" class="demo-step"></span>
+        <div><h2 id="demo-title"></h2><p id="demo-detail"></p></div>
+      </section>
       <section class="cards" aria-label="Cluster metrics">
         <article class="card"><div class="kpi-label">Enforcement</div><div class="kpi-value" id="mode">—</div><div class="kpi-note" id="mode-note">Kyverno policy mode</div></article>
         <article class="card"><div class="kpi-label">Ready nodes</div><div class="kpi-value" id="ready">—</div><div class="kpi-note" id="nodes-note">Cluster availability</div></article>
@@ -54,10 +58,12 @@
         </section>
         <section class="panel" id="performance" data-section aria-labelledby="performance-title">
           <div class="panel-heading">
-            <div><h2 id="performance-title">Workload latency</h2><p id="benchmark-recorded">Recorded benchmark medians</p></div>
-            <div class="segmented" id="percentiles" aria-label="Latency percentile">
+            <div><h2 id="performance-title">Workload benchmarks</h2><p id="benchmark-recorded">Recorded benchmark medians</p></div>
+            <div class="segmented" id="percentiles" aria-label="Benchmark metric">
               <button type="button" data-metric="p95_ms" aria-pressed="true">p95</button>
               <button type="button" data-metric="p99_ms" aria-pressed="false">p99</button>
+              <button type="button" data-metric="requests_per_sec" aria-pressed="false" title="Requests per second">req/s</button>
+              <button type="button" data-metric="error_pct" aria-pressed="false" title="Request error rate">error %</button>
             </div>
           </div>
           <div id="benchmark" class="benchmark"></div>

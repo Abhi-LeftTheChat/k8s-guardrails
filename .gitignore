@@ -18,3 +18,4 @@ results/report-*.json
 
 # macOS
 .DS_Store
+results/demo/

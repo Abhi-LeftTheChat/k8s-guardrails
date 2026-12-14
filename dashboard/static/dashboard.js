@@ -6,6 +6,12 @@ const state = {
   loading: false, stale: false, activityPending: false,
 };
 const amount = new Intl.NumberFormat();
+const benchmarkMetrics = {
+  p95_ms: {label: "p95", suffix: " ms", latency: true},
+  p99_ms: {label: "p99", suffix: " ms", latency: true},
+  requests_per_sec: {label: "Throughput", suffix: " req/s", latency: false},
+  error_pct: {label: "Error rate", suffix: "%", latency: false},
+};
 const millis = new Intl.NumberFormat(undefined, {maximumFractionDigits: 2});
 const clock = new Intl.DateTimeFormat(undefined, {hour: "2-digit", minute: "2-digit", hour12: false});
 const dateOnly = new Intl.DateTimeFormat(undefined, {dateStyle: "medium"});
@@ -170,9 +176,13 @@ function refreshActivity() {
 function renderBenchmark() {
   const benchmarks = state.data.benchmarks;
   const metric = state.metric;
+  const display = benchmarkMetrics[metric];
   const dates = benchmarks.flatMap((sample) => [sample.recorded_from, sample.recorded_to]).filter(Boolean).sort();
   const recorded = $("benchmark-recorded");
-  if (dates.length) {
+  if (state.data.demo?.state === "running") {
+    recorded.textContent = "Measurements from this demo";
+    recorded.removeAttribute("title");
+  } else if (dates.length) {
     const first = formatTime(dates[0], dateOnly);
     const last = formatTime(dates.at(-1), dateOnly);
     recorded.textContent = first === last ? `Recorded ${last}` : `Recorded ${first} – ${last}`;
@@ -182,7 +192,9 @@ function renderBenchmark() {
     recorded.removeAttribute("title");
   }
   if (!benchmarks.length) {
-    $("benchmark").replaceChildren(element("div", "empty", "No recorded benchmark results."));
+    const message = state.data.demo?.state === "running" ?
+      "Run results will appear here as measurements finish." : "No recorded benchmark results.";
+    $("benchmark").replaceChildren(element("div", "empty", message));
     $("benchmark-note").textContent = "";
     return;
   }
@@ -199,17 +211,21 @@ function renderBenchmark() {
     const runDate = sample.recorded_to ? ` · last run ${formatTime(sample.recorded_to, absoluteTime)}` : "";
     row.title = `${sample.samples} repetitions${placement}${runDate}`;
     row.append(element("span", "", sample.label), track,
-      element("strong", "", `${millis.format(sample[metric])} ms`));
+      element("strong", "", `${millis.format(sample[metric])}${display.suffix}`));
     return row;
   }));
   const baseline = benchmarks.find((sample) => sample.key === "baseline");
   const compliant = benchmarks.find((sample) => sample.key === "D");
   const note = $("benchmark-note");
   note.replaceChildren();
-  if (baseline?.[metric] > 0 && compliant) {
+  if (!display.latency) {
+    note.textContent = metric === "requests_per_sec" ?
+      "Median requests served per second. Higher is better." :
+      "Median percentage of requests that failed. Lower is better.";
+  } else if (baseline?.[metric] > 0 && compliant) {
     const change = (compliant[metric] / baseline[metric] - 1) * 100;
     const signed = `${change > 0 ? "+" : ""}${change.toFixed(1)}%`;
-    const percentile = metric === "p95_ms" ? "p95" : "p99";
+    const percentile = display.label;
     const target = ["p95_ms", "p99_ms"].map((key) =>
       baseline[key] > 0 && Number.isFinite(compliant[key]) ?
         Math.abs(compliant[key] / baseline[key] - 1) <= 0.1 + Number.EPSILON : null);
@@ -318,6 +334,26 @@ function renderTimeline() {
   };
 }
 
+let demoPhase;
+function renderDemo() {
+  const demo = state.data.demo;
+  $("demo-progress").hidden = !demo;
+  if (!demo) return;
+  const phase = `${demo.step}:${demo.title}`;
+  $("demo-progress").dataset.state = demo.state;
+  $("demo-step").textContent = demo.state === "complete" ? `Step ${demo.step} complete` :
+    demo.step ? `Step ${demo.step} of ${demo.total}` : "Starting";
+  $("demo-title").textContent = demo.title;
+  $("demo-detail").textContent = demo.detail;
+  if (phase !== demoPhase && demo.view && !$("activity").contains(document.activeElement)) {
+    state.view = demo.view;
+    for (const button of document.querySelectorAll("[data-view]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.view === state.view));
+    }
+  }
+  demoPhase = phase;
+}
+
 async function refresh() {
   if (state.loading) return;
   state.loading = true;
@@ -328,6 +364,7 @@ async function refresh() {
     state.data = await response.json();
     state.stale = false;
     renderStatus();
+    renderDemo();
     refreshActivity();
     renderBenchmark();
     renderTimeline();
@@ -449,5 +486,8 @@ window.addEventListener("hashchange", () => {
 });
 updateNavigation();
 new ResizeObserver(renderTimeline).observe($("timeline"));
-refresh();
-window.setInterval(refresh, 30000);
+async function poll() {
+  await refresh();
+  window.setTimeout(poll, state.data?.demo ? 2000 : 30000);
+}
+poll();

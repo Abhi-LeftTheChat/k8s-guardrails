@@ -2,6 +2,11 @@
 set -euo pipefail
 source "$(dirname "$0")/../scripts/lib.sh"
 
+hold=${AUDIT_HOLD_SECONDS:-0}
+[[ $hold =~ ^(0|[1-9][0-9]?)$ ]] && (( hold <= 60 )) || {
+  echo 'AUDIT_HOLD_SECONDS must be between 0 and 60.' >&2
+  exit 2
+}
 name="t7-violator-$(date -u +%s)-$RANDOM"
 restore() {
   local failures=0
@@ -32,5 +37,9 @@ jq -e --arg name "$name" '
   any(.violations[]; .resource_name == $name and .namespace == "analytics" and .team == "data")
 ' <<< "$report" >/dev/null
 jq --arg name "$name" '{data: [.violations[] | select(.resource_name == $name)]}' <<< "$report"
+if (( hold )); then
+  printf 'Audit finding is visible for %ss before cleanup.\n' "$hold" >&2
+  sleep "$hold"
+fi
 restore
 trap - EXIT

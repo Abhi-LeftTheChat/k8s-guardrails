@@ -143,3 +143,10 @@ td:last-child { white-space: nowrap; color: var(--muted); font-variant-numeric: 
 @media (max-width: 720px) {
   [data-section] { scroll-margin-top: 104px; }
 }
+.demo-progress { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 16px; padding: 14px 18px; border: 1px solid var(--border); border-left: 3px solid var(--blue); border-radius: 8px; background: var(--panel); }
+.demo-progress[data-state="complete"] { border-left-color: var(--green); }
+.demo-step { color: var(--blue); font-size: 12px; white-space: nowrap; padding-top: 2px; }
+.demo-progress[data-state="complete"] .demo-step { color: var(--green); }
+.demo-progress p { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+#performance .panel-heading { flex-wrap: wrap; }
+#performance .bench-row { grid-template-columns: 83px minmax(0, 1fr) minmax(80px, max-content); }

@@ -111,6 +111,14 @@ def benchmark_data(path: Path) -> list[dict]:
     ]
 
 
-def dashboard_data(offline: bool) -> dict:
+def dashboard_data(offline: bool, benchmark_file: Path | None = None,
+                   demo_status: Path | None = None) -> dict:
     cluster, audit = audit_data(offline)
-    return {"cluster": cluster, "audit": audit, "benchmarks": benchmark_data(ROOT / "results/runs.csv")}
+    demo = None
+    if demo_status and demo_status.is_file():
+        with demo_status.open(encoding="utf-8") as file:
+            demo = json.load(file)
+    return {
+        "cluster": cluster, "audit": audit, "demo": demo,
+        "benchmarks": benchmark_data(benchmark_file or ROOT / "results/runs.csv"),
+    }

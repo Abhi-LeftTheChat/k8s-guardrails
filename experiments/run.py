@@ -80,7 +80,9 @@ class ExperimentJob:
         node = pod["spec"]["nodeName"]
         result = kubectl(*self.namespace, "top", "pod", pod_name, "--no-headers", check=False)
         if result.returncode:
-            print(result.stderr.strip(), file=sys.stderr)
+            # A short demo can finish before metrics-server reports a new Pod.
+            if "(NotFound)" not in result.stderr:
+                print(result.stderr.strip(), file=sys.stderr)
             return node, "none"
         _, cpu, _ = result.stdout.split()
         match = CPU_QUANTITY.fullmatch(cpu)
@@ -93,14 +95,17 @@ class ExperimentJob:
             kubectl(*self.namespace, "delete", "job", self.name, "--ignore-not-found", "--timeout=60s")
 
 
-def measure(label: str, manifest: Path | None, seconds: int) -> None:
+def measure(label: str, manifest: Path | None, seconds: int, output_dir: Path = Path("results"),
+            warmup: int = 15) -> None:
     if not LABEL_PATTERN.fullmatch(label) or not 1 <= seconds <= 160:
         raise ValueError("provide a valid run name and a duration between 1 and 160 seconds")
-    results = Path("results")
-    results.mkdir(exist_ok=True)
-    raw = results / "raw"
-    raw.mkdir(exist_ok=True)
-    with (raw / "experiment.lock").open("a") as lock:
+    if not 0 <= warmup <= 60:
+        raise ValueError("warmup must be between 0 and 60 seconds")
+    raw = output_dir / "raw"
+    raw.mkdir(parents=True, exist_ok=True)
+    locks = Path("results/raw")
+    locks.mkdir(parents=True, exist_ok=True)
+    with (locks / "experiment.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
@@ -110,7 +115,7 @@ def measure(label: str, manifest: Path | None, seconds: int) -> None:
         try:
             if job:
                 job.start()
-            time.sleep(15)
+            time.sleep(warmup)
             for rep in range(1, 4):
                 timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
                 metrics = run_load(label, seconds, raw)
@@ -121,7 +126,7 @@ def measure(label: str, manifest: Path | None, seconds: int) -> None:
         finally:
             if job:
                 job.cleanup()
-        path = results / "runs.csv"
+        path = output_dir / "runs.csv"
         with path.open("a+", newline="", encoding="utf-8") as file:
             file.seek(0)
             existing = next(csv.reader(file), None)
@@ -140,9 +145,11 @@ def main() -> None:
     parser.add_argument("run")
     parser.add_argument("job", nargs="?")
     parser.add_argument("--seconds", type=int, default=os.environ.get("LOAD_SECONDS") or "60")
+    parser.add_argument("--output-dir", type=Path, default=Path("results"))
+    parser.add_argument("--warmup", type=int, default=15)
     args = parser.parse_args()
     try:
-        measure(args.run, Path(args.job) if args.job else None, args.seconds)
+        measure(args.run, Path(args.job) if args.job else None, args.seconds, args.output_dir, args.warmup)
     except subprocess.CalledProcessError as exc:
         parser.exit(1, (exc.stderr or str(exc)).rstrip() + "\n")
     except (OSError, ValueError) as exc:

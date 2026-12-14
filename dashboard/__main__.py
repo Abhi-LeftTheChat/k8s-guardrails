@@ -23,8 +23,10 @@ ASSETS = {
 
 
 class SnapshotCache:
-    def __init__(self, offline: bool):
+    def __init__(self, offline: bool, benchmark_file: Path | None, demo_status: Path | None):
         self.offline = offline
+        self.benchmark_file = benchmark_file
+        self.demo_status = demo_status
         self.lock = Lock()
         self.expires = 0.0
         self.payload = b""
@@ -32,14 +34,17 @@ class SnapshotCache:
     def get(self) -> bytes:
         with self.lock:
             if monotonic() >= self.expires:
-                self.payload = json.dumps(dashboard_data(self.offline), allow_nan=False).encode()
-                self.expires = monotonic() + 3
+                self.payload = json.dumps(
+                    dashboard_data(self.offline, self.benchmark_file, self.demo_status),
+                    allow_nan=False,
+                ).encode()
+                self.expires = monotonic() + (1 if self.demo_status else 3)
             return self.payload
 
 
 class DashboardServer(ThreadingHTTPServer):
-    def __init__(self, port: int, offline: bool):
-        self.snapshot = SnapshotCache(offline)
+    def __init__(self, port: int, offline: bool, benchmark_file: Path | None, demo_status: Path | None):
+        self.snapshot = SnapshotCache(offline, benchmark_file, demo_status)
         super().__init__(("127.0.0.1", port), DashboardHandler)
 
 
@@ -89,11 +94,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8081)
     parser.add_argument("--offline", action="store_true", help="show the bundled audit snapshot")
+    parser.add_argument("--benchmark-file", type=Path, help="read benchmark results from this CSV")
+    parser.add_argument("--demo-status", type=Path, help="show the progress of a guided demo")
     args = parser.parse_args()
-    if not 1 <= args.port <= 65535:
-        parser.error("--port must be between 1 and 65535")
+    if not 0 <= args.port <= 65535:
+        parser.error("--port must be between 0 and 65535 (use 0 for an available port)")
     try:
-        server = DashboardServer(args.port, args.offline)
+        server = DashboardServer(args.port, args.offline, args.benchmark_file, args.demo_status)
     except OSError as exc:
         parser.exit(1, f"Could not start dashboard on port {args.port}: {exc.strerror}\n")
     with server:
